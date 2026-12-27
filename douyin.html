@@ -1,0 +1,716 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <title>MiDrop 抖音竖版宣传片导出 (1080×1920)</title>
+  <link rel="icon" type="image/svg+xml" href="./icon.svg">
+  <style>
+    :root { --bg: #050507; --surface: #121218; --text: #F6F6F9; --muted: #8F8F9E; --accent: #10A37F; --border: rgba(255,255,255,0.12); }
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body {
+      margin: 0; height: 100%; background: var(--bg); color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", "PingFang SC", "MiSans", "Microsoft YaHei UI", sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    .layout {
+      min-height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center;
+      padding: 18px; gap: 16px;
+      background: radial-gradient(ellipse 60% 50% at 50% 45%, rgba(16,163,127,0.08), transparent 70%), var(--bg);
+    }
+    .top {
+      width: min(100%, 440px); display: flex; align-items: center; justify-content: space-between; font-size: 13px;
+    }
+    .top a { color: var(--muted); text-decoration: none; }
+    .top a:hover { color: #FFF; }
+    .badge { padding: 3px 10px; border-radius: 999px; background: rgba(16,163,127,0.16); border: 1px solid rgba(16,163,127,0.4); color: #6EE7B7; font-size: 11.5px; font-weight: 600; }
+
+    .preview-wrap {
+      position: relative;
+      height: min(68vh, 660px);
+      aspect-ratio: 9 / 16;
+      border-radius: 22px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      box-shadow: 0 36px 100px -24px rgba(0,0,0,0.95);
+      background: #060609;
+    }
+    canvas { width: 100%; height: 100%; display: block; }
+
+    .panel {
+      width: min(100%, 440px); display: flex; flex-direction: column; gap: 10px;
+      padding: 14px; border-radius: 18px; background: var(--surface); border: 1px solid var(--border);
+    }
+    .scrubber { position: relative; height: 6px; border-radius: 999px; background: rgba(255,255,255,0.14); cursor: pointer; overflow: hidden; }
+    .scrubber i { display: block; height: 100%; width: 0%; background: linear-gradient(90deg, #F59E0B, #10A37F, #38BDF8); border-radius: 999px; }
+    .meta { display: flex; justify-content: space-between; font-size: 11.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+    .actions { display: grid; grid-template-columns: auto auto 1fr; gap: 8px; }
+    button {
+      height: 40px; padding: 0 14px; border-radius: 999px; border: 0; font-size: 13.5px; font-weight: 650;
+      cursor: pointer; transition: transform 0.12s ease, opacity 0.12s ease;
+    }
+    button:active { transform: scale(0.96); }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn-ghost { background: rgba(255,255,255,0.1); color: #FFF; }
+    .btn-primary { background: #FFFFFF; color: #060609; }
+    .status { font-size: 12px; color: #6EE7B7; text-align: center; min-height: 16px; }
+    .tip { width: min(100%, 440px); font-size: 11.5px; color: var(--muted); text-align: center; line-height: 1.55; }
+  </style>
+</head>
+<body>
+  <div class="layout">
+    <div class="top">
+      <a href="./promo.html">← 横版宣传片</a>
+      <span class="badge">抖音竖版 9:16 · 1080×1920</span>
+    </div>
+
+    <div class="preview-wrap">
+      <canvas id="c" width="1080" height="1920"></canvas>
+    </div>
+
+    <div class="panel">
+      <div class="scrubber" id="scrub"><i id="scrubFill"></i></div>
+      <div class="meta"><span id="actLabel">01 / 品牌登场</span><span id="timeTxt">00:00.0 / 00:28.0</span></div>
+      <div class="actions">
+        <button type="button" class="btn-ghost" id="playBtn">暂停</button>
+        <button type="button" class="btn-ghost" id="replayBtn">重播</button>
+        <button type="button" class="btn-primary" id="exportBtn">⬇ 一键导出抖音视频</button>
+      </div>
+      <div class="status" id="status"></div>
+    </div>
+
+    <div class="tip">
+      点击「一键导出抖音视频」将在本地以 1080×1920 超清画质自动录制 28 秒并下载。<br>
+      支持直接上传抖音 / 剪映（优先 MP4，不支持时自动导出超清 VP9 WebM）。
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      const W = 1080, H = 1920, DURATION = 28;
+      const FONT = '-apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "MiSans", "Microsoft YaHei UI", sans-serif';
+      const canvas = document.getElementById('c');
+      const ctx = canvas.getContext('2d');
+      const scrub = document.getElementById('scrub');
+      const scrubFill = document.getElementById('scrubFill');
+      const actLabel = document.getElementById('actLabel');
+      const timeTxt = document.getElementById('timeTxt');
+      const playBtn = document.getElementById('playBtn');
+      const replayBtn = document.getElementById('replayBtn');
+      const exportBtn = document.getElementById('exportBtn');
+      const statusEl = document.getElementById('status');
+
+      let elapsed = 0, playing = true, exporting = false, lastTs = performance.now();
+
+      // 加载 GitHub 头像（CORS 安全，失败自动回退为首字母 Z）
+      const avatar = new Image();
+      avatar.crossOrigin = 'anonymous';
+      let avatarReady = false;
+      avatar.onload = () => { avatarReady = true; };
+      avatar.onerror = () => { avatarReady = false; };
+      avatar.src = 'https://github.com/ZUCK-Wang520.png?size=256';
+
+      // 粒子系统（确定性伪随机，保证导出每帧丝滑一致）
+      const particles = Array.from({ length: 56 }, (_, i) => ({
+        x: ((i * 7919) % 1000) / 1000,
+        y: ((i * 104729) % 1000) / 1000,
+        r: 1.5 + (i % 4) * 0.9,
+        v: 0.018 + (i % 5) * 0.008,
+        a: 0.18 + (i % 4) * 0.14,
+      }));
+
+      // 缓动工具
+      const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+      const easeOut = (x) => 1 - Math.pow(1 - clamp(x), 3);
+      const easeBack = (x) => {
+        const t = clamp(x), c1 = 1.70158, c3 = c1 + 1;
+        return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
+      };
+      const easeInOut = (x) => {
+        const t = clamp(x);
+        return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+      };
+
+      function rr(x, y, w, h, r) {
+        ctx.beginPath();
+        ctx.roundRect(x, y, w, h, r);
+      }
+
+      // 通用原创图标：MiDrop 双向箭头
+      function drawMiDropIcon(cx, cy, size, alpha = 1) {
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        const r = size * 0.25;
+        const g = ctx.createLinearGradient(cx - size/2, cy - size/2, cx + size/2, cy + size/2);
+        g.addColorStop(0, '#1B1C22'); g.addColorStop(1, '#09090D');
+        rr(cx - size/2, cy - size/2, size, size, r);
+        ctx.fillStyle = g; ctx.fill();
+        ctx.lineWidth = Math.max(2, size * 0.018);
+        ctx.strokeStyle = 'rgba(255,255,255,0.18)'; ctx.stroke();
+
+        // 上右箭头
+        ctx.strokeStyle = '#FFFFFF';
+        ctx.lineWidth = size * 0.068;
+        ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+        ctx.beginPath();
+        ctx.moveTo(cx - size * 0.24, cy - size * 0.1);
+        ctx.lineTo(cx + size * 0.22, cy - size * 0.1);
+        ctx.lineTo(cx + size * 0.09, cy - size * 0.23);
+        ctx.stroke();
+
+        // 下左箭头（翠绿）
+        ctx.strokeStyle = '#10A37F';
+        ctx.beginPath();
+        ctx.moveTo(cx + size * 0.24, cy + size * 0.1);
+        ctx.lineTo(cx - size * 0.22, cy + size * 0.1);
+        ctx.lineTo(cx - size * 0.09, cy + size * 0.23);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // 通用手机线性图标（无第三方商标）
+      function drawPhoneGlyph(cx, cy, s, color = '#FFF') {
+        ctx.save();
+        ctx.strokeStyle = color; ctx.lineWidth = s * 0.1; ctx.lineCap = 'round';
+        rr(cx - s * 0.3, cy - s * 0.5, s * 0.6, s, s * 0.12);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(cx - s * 0.1, cy + s * 0.34);
+        ctx.lineTo(cx + s * 0.1, cy + s * 0.34);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // 通用电脑显示器线性图标（无第三方商标）
+      function drawPcGlyph(cx, cy, s, color = '#FFF') {
+        ctx.save();
+        ctx.strokeStyle = color; ctx.lineWidth = s * 0.09; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+        rr(cx - s * 0.52, cy - s * 0.38, s * 1.04, s * 0.66, s * 0.1);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(cx, cy + s * 0.28); ctx.lineTo(cx, cy + s * 0.44);
+        ctx.moveTo(cx - s * 0.24, cy + s * 0.44); ctx.lineTo(cx + s * 0.24, cy + s * 0.44);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      function drawText(txt, x, y, size, weight = 700, color = '#FFFFFF', align = 'center', alpha = 1) {
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = color;
+        ctx.font = `${weight} ${size}px ${FONT}`;
+        ctx.textAlign = align;
+        ctx.textBaseline = 'middle';
+        ctx.fillText(txt, x, y);
+        ctx.restore();
+      }
+
+      function drawPill(txt, cx, cy, bg, fg, border, size = 28, padX = 28, h = 58, alpha = 1) {
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.font = `600 ${size}px ${FONT}`;
+        const tw = ctx.measureText(txt).width;
+        const w = tw + padX * 2;
+        rr(cx - w / 2, cy - h / 2, w, h, h / 2);
+        ctx.fillStyle = bg; ctx.fill();
+        if (border) { ctx.strokeStyle = border; ctx.lineWidth = 2; ctx.stroke(); }
+        ctx.fillStyle = fg; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(txt, cx, cy + 1);
+        ctx.restore();
+      }
+
+      function drawBackdrop(t) {
+        ctx.fillStyle = '#050508';
+        ctx.fillRect(0, 0, W, H);
+
+        // 动态流动极光
+        const orbs = [
+          { x: 260 + Math.sin(t * 0.7) * 140, y: 420 + Math.cos(t * 0.6) * 110, r: 520, c: 'rgba(245,158,11,0.16)' },
+          { x: 820 + Math.cos(t * 0.8) * 150, y: 1460 + Math.sin(t * 0.5) * 120, r: 560, c: 'rgba(56,189,248,0.16)' },
+          { x: 540 + Math.sin(t * 0.9) * 120, y: 960 + Math.cos(t * 0.7) * 140, r: 580, c: 'rgba(16,163,127,0.17)' },
+        ];
+        for (const o of orbs) {
+          const g = ctx.createRadialGradient(o.x, o.y, 0, o.x, o.y, o.r);
+          g.addColorStop(0, o.c); g.addColorStop(1, 'transparent');
+          ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+        }
+
+        // 精细网格
+        ctx.save();
+        ctx.strokeStyle = 'rgba(255,255,255,0.04)';
+        ctx.lineWidth = 1.2;
+        for (let x = 0; x <= W; x += 90) {
+          ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke();
+        }
+        for (let y = 0; y <= H; y += 90) {
+          ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+        }
+        ctx.restore();
+
+        // 上浮粒子星光
+        for (const p of particles) {
+          const py = ((p.y - t * p.v) % 1 + 1) % 1;
+          const px = p.x + Math.sin(t * 0.8 + p.r * 5) * 0.015;
+          ctx.fillStyle = `rgba(255,255,255,${p.a})`;
+          ctx.beginPath(); ctx.arc(px * W, py * H, p.r, 0, Math.PI * 2); ctx.fill();
+        }
+
+        // 斜向流光扫屏
+        const sweepX = ((t * 0.22) % 1.8 - 0.4) * W;
+        const sg = ctx.createLinearGradient(sweepX - 240, 0, sweepX + 240, 0);
+        sg.addColorStop(0, 'transparent');
+        sg.addColorStop(0.5, 'rgba(255,255,255,0.045)');
+        sg.addColorStop(1, 'transparent');
+        ctx.fillStyle = sg; ctx.fillRect(0, 0, W, H);
+      }
+
+      // 底部常驻 HUD 进度条 + 品牌水印
+      function drawChrome(t, actName) {
+        drawPill(actName, W / 2, 108, 'rgba(18,18,24,0.78)', '#E4E4E7', 'rgba(255,255,255,0.14)', 24, 24, 48, 0.96);
+        // 顶部细进度条
+        rr(64, 54, W - 128, 6, 3);
+        ctx.fillStyle = 'rgba(255,255,255,0.14)'; ctx.fill();
+        const pg = ctx.createLinearGradient(64, 0, W - 64, 0);
+        pg.addColorStop(0, '#F59E0B'); pg.addColorStop(0.5, '#10A37F'); pg.addColorStop(1, '#38BDF8');
+        rr(64, 54, (W - 128) * clamp(t / DURATION), 6, 3);
+        ctx.fillStyle = pg; ctx.fill();
+
+        // 底部角标
+        drawText('MiDrop · Android / 小米手机 ⇄ Windows 电脑', W / 2, H - 72, 24, 500, 'rgba(255,255,255,0.52)');
+      }
+
+      // 幕 1: 品牌登场 (0 - 3.5)
+      function scene1(u) {
+        const a = easeOut(u * 2.2);
+        // 脉冲波纹
+        for (let i = 0; i < 3; i++) {
+          const rp = ((u * 1.1 + i * 0.33) % 1);
+          ctx.save();
+          ctx.strokeStyle = `rgba(16,163,127,${(1 - rp) * 0.5})`;
+          ctx.lineWidth = 3;
+          ctx.beginPath(); ctx.arc(W / 2, 740, 120 + rp * 380, 0, Math.PI * 2); ctx.stroke();
+          ctx.restore();
+        }
+        drawPill('v1.0 正式发布 · 纯局域网直连', W / 2, 420, 'rgba(16,163,127,0.16)', '#6EE7B7', 'rgba(16,163,127,0.45)', 28, 28, 60, a);
+
+        // 三重设备徽章
+        const sMi = easeBack((u - 0.08) * 2.2);
+        const sMd = easeBack((u - 0.02) * 2.2);
+        const sPc = easeBack((u - 0.14) * 2.2);
+
+        // 左：通用手机
+        ctx.save(); ctx.translate(230, 740); ctx.scale(sMi, sMi);
+        const g1 = ctx.createLinearGradient(-72, -72, 72, 72); g1.addColorStop(0, '#F59E0B'); g1.addColorStop(1, '#EA580C');
+        rr(-74, -74, 148, 148, 38); ctx.fillStyle = g1; ctx.fill();
+        drawPhoneGlyph(0, 0, 74, '#FFF');
+        ctx.restore();
+
+        // 中：MiDrop
+        drawMiDropIcon(W / 2, 740, 210 * sMd, clamp(sMd));
+
+        // 右：通用电脑
+        ctx.save(); ctx.translate(850, 740); ctx.scale(sPc, sPc);
+        const g2 = ctx.createLinearGradient(-72, -72, 72, 72); g2.addColorStop(0, '#0EA5E9'); g2.addColorStop(1, '#2563EB');
+        rr(-74, -74, 148, 148, 38); ctx.fillStyle = g2; ctx.fill();
+        drawPcGlyph(0, 0, 72, '#FFF');
+        ctx.restore();
+
+        drawText('⇄', 368, 740, 44, 400, 'rgba(255,255,255,0.55)', 'center', a);
+        drawText('⇄', 712, 740, 44, 400, 'rgba(255,255,255,0.55)', 'center', a);
+
+        drawText('MiDrop', W / 2, 995, 118, 800, '#FFFFFF', 'center', easeOut((u - 0.12) * 2));
+        drawText('一念即达，多屏无缝', W / 2, 1130, 64, 700, '#E4E4E7', 'center', easeOut((u - 0.22) * 2));
+        drawText('专为小米手机与 Windows 电脑打造', W / 2, 1230, 36, 500, '#9A9AA8', 'center', easeOut((u - 0.32) * 2));
+      }
+
+      // 幕 2: 核心理念 (3.5 - 7)
+      function scene2(u) {
+        drawText('你还在忍受这些吗？', W / 2, 420, 44, 600, '#9A9AA8', 'center', easeOut(u * 3));
+        const pains = ['找数据线', '网盘限速', '照片被压缩'];
+        pains.forEach((p, i) => {
+          const y = 580 + i * 115;
+          const a = easeOut((u - i * 0.12) * 3);
+          drawText(p, W / 2, y, 76, 760, 'rgba(255,255,255,0.42)', 'center', a);
+          const sw = easeOut((u - 0.22 - i * 0.12) * 3.5) * 440;
+          if (sw > 0) {
+            ctx.save(); ctx.strokeStyle = '#EF4444'; ctx.lineWidth = 8; ctx.lineCap = 'round';
+            ctx.beginPath(); ctx.moveTo(W / 2 - sw / 2, y + 2); ctx.lineTo(W / 2 + sw / 2, y + 2); ctx.stroke();
+            ctx.restore();
+          }
+        });
+
+        const pop = easeBack((u - 0.42) * 2.2);
+        ctx.save(); ctx.translate(W / 2, 1120); ctx.scale(pop, pop);
+        drawText('局域网原画直连', 0, 0, 88, 820, '#FFFFFF');
+        ctx.restore();
+
+        const chips = ['零账号', '零云端', '原画质', '低延迟'];
+        chips.forEach((c, i) => {
+          const col = i % 2, row = Math.floor(i / 2);
+          const cx = 310 + col * 460, cy = 1320 + row * 118;
+          const a = easeOut((u - 0.48 - i * 0.08) * 3);
+          rr(cx - 190, cy - 42, 380, 84, 42);
+          ctx.save(); ctx.globalAlpha = a;
+          ctx.fillStyle = 'rgba(16,163,127,0.16)'; ctx.fill();
+          ctx.strokeStyle = 'rgba(16,163,127,0.5)'; ctx.lineWidth = 2.5; ctx.stroke();
+          drawText(`✓  ${c}`, cx, cy, 40, 700, '#6EE7B7');
+          ctx.restore();
+        });
+      }
+
+      // 幕 3: 无损互传 (7 - 11.5)
+      function scene3(u) {
+        drawText('01 · 无损极速互传', W / 2, 260, 34, 700, '#34D399');
+        drawText('跑满内网 Wi-Fi，自动分类归档', W / 2, 350, 58, 800, '#FFFFFF');
+
+        // 上方：手机卡片
+        rr(110, 460, 860, 260, 36);
+        ctx.fillStyle = 'rgba(22,22,29,0.92)'; ctx.fill();
+        ctx.strokeStyle = 'rgba(245,158,11,0.55)'; ctx.lineWidth = 3; ctx.stroke();
+        drawPhoneGlyph(185, 535, 48, '#F59E0B');
+        drawText('小米手机 · 相册 / 文件夹', 235, 535, 36, 700, '#FFF', 'left');
+        drawText('IMG_4092.DNG (28 MB)  ·  4K_Vlog.MP4 (1.2 GB)', 160, 635, 29, 500, '#A1A1AA', 'left');
+
+        // 中间飞跃文件光轨
+        const files = [
+          { name: 'IMG_4092.DNG', c: '#F59E0B', off: 0 },
+          { name: '4K_Vlog.MP4', c: '#10A37F', off: 0.28 },
+          { name: '项目资料.ZIP', c: '#38BDF8', off: 0.56 },
+        ];
+        ctx.strokeStyle = 'rgba(255,255,255,0.16)'; ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.moveTo(W / 2, 725); ctx.lineTo(W / 2, 1085); ctx.stroke();
+
+        files.forEach((f) => {
+          const p = ((u * 1.4 + f.off) % 1);
+          const y = 740 + easeInOut(p) * 320;
+          const x = W / 2 + Math.sin(p * Math.PI) * (f.off === 0.28 ? -160 : f.off === 0.56 ? 160 : 0);
+          drawPill(f.name, x, y, '#FFFFFF', '#0A0A0D', f.c, 26, 26, 54, Math.sin(p * Math.PI));
+        });
+
+        // 下方：电脑归档卡片
+        rr(110, 1090, 860, 390, 36);
+        ctx.fillStyle = 'rgba(20,21,28,0.92)'; ctx.fill();
+        ctx.strokeStyle = 'rgba(56,189,248,0.55)'; ctx.lineWidth = 3; ctx.stroke();
+        drawPcGlyph(185, 1165, 48, '#38BDF8');
+        drawText('Windows 电脑 · 下载\\MiDrop', 235, 1165, 36, 700, '#FFF', 'left');
+
+        const dirs = [['图片/', '24'], ['视频/', '3'], ['压缩包/', '6'], ['安装包/', '2']];
+        dirs.forEach(([n, cnt], i) => {
+          const col = i % 2, row = Math.floor(i / 2);
+          const bx = 155 + col * 395, by = 1240 + row * 104;
+          const lit = ((u * 4 + i * 0.25) % 1) > 0.5;
+          rr(bx, by, 370, 82, 20);
+          ctx.fillStyle = lit ? 'rgba(16,163,127,0.22)' : 'rgba(255,255,255,0.06)'; ctx.fill();
+          ctx.strokeStyle = lit ? 'rgba(16,163,127,0.7)' : 'rgba(255,255,255,0.1)'; ctx.lineWidth = 2; ctx.stroke();
+          drawText(n, bx + 28, by + 41, 32, 650, '#FFF', 'left');
+          drawText(`${cnt} 项`, bx + 342, by + 41, 28, 600, '#6EE7B7', 'right');
+        });
+
+        const spd = (18 + easeOut(u) * 50.4 + Math.sin(u * 12) * 2.2).toFixed(1);
+        drawPill(`实时速率 ${spd} MB/s · 2 MB 分片断点续传`, W / 2, 1600, 'rgba(16,163,127,0.2)', '#6EE7B7', 'rgba(16,163,127,0.55)', 30, 34, 68, 1);
+      }
+
+      // 幕 4: 系统级后台投屏 (11.5 - 15)
+      function scene4(u) {
+        drawText('02 · 系统级后台实时投屏', W / 2, 260, 34, 700, '#38BDF8');
+        drawText('手机切后台，桌面照样丝滑操控', W / 2, 350, 56, 800, '#FFFFFF');
+
+        // 悬浮手机窗口（放大展示）
+        const hoverY = Math.sin(u * Math.PI * 2) * 14;
+        ctx.save(); ctx.translate(W / 2, 980 + hoverY);
+        rr(-270, -450, 540, 900, 48);
+        ctx.fillStyle = '#12131A'; ctx.fill();
+        ctx.strokeStyle = 'rgba(56,189,248,0.65)'; ctx.lineWidth = 4; ctx.stroke();
+
+        // 标题栏
+        drawText('● 小米手机 · 8ms', -220, -395, 28, 700, '#E4E4E7', 'left');
+        drawPill('置顶悬浮', 175, -395, 'rgba(56,189,248,0.22)', '#7DD3FC', null, 22, 18, 42, 1);
+
+        // 投屏画面区
+        rr(-240, -340, 480, 740, 28);
+        const sg = ctx.createLinearGradient(-240, -340, 240, 400);
+        sg.addColorStop(0, '#1E293B'); sg.addColorStop(1, '#0F172A');
+        ctx.fillStyle = sg; ctx.fill();
+        drawText('MediaProjection 后台推流中', 0, -40, 32, 700, '#F1F5F9');
+        drawText('电脑鼠标直接点击 · 滚轮滑动', 0, 26, 26, 500, '#94A3B8');
+        drawText('拖入文件即秒发手机', 0, 82, 26, 500, '#6EE7B7');
+
+        // 双重点击涟漪
+        for (let i = 0; i < 2; i++) {
+          const rp = ((u * 1.8 + i * 0.5) % 1);
+          const rx = i === 0 ? -70 : 85, ry = i === 0 ? -150 : 190;
+          ctx.strokeStyle = `rgba(52,211,153,${1 - rp})`; ctx.lineWidth = 4;
+          ctx.beginPath(); ctx.arc(rx, ry, 18 + rp * 110, 0, Math.PI * 2); ctx.stroke();
+        }
+        ctx.restore();
+
+        drawPill('支持 拖拽传文件 · 返回 / 主页 / 锁屏', W / 2, 1590, 'rgba(255,255,255,0.08)', '#E4E4E7', 'rgba(255,255,255,0.16)', 28, 30, 62, 1);
+      }
+
+      // 幕 5: 横屏旋转控电脑 (15 - 19)
+      function scene5(u) {
+        drawText('03 · 全屏横屏控电脑', W / 2, 260, 34, 700, '#F59E0B');
+        drawText('手机变触控板，原生输入法打中文', W / 2, 350, 56, 800, '#FFFFFF');
+
+        // 电脑屏幕
+        rr(90, 490, 900, 520, 32);
+        ctx.fillStyle = '#14151E'; ctx.fill();
+        ctx.strokeStyle = 'rgba(56,189,248,0.55)'; ctx.lineWidth = 3; ctx.stroke();
+
+        // 中文打字机气泡
+        const p1 = '正在用手机向电脑打字…', p2 = '一念即达，多屏无缝！';
+        const full = u < 0.5 ? p1 : p2;
+        const local = (u % 0.5) * 2;
+        const shown = full.slice(0, Math.max(1, Math.floor(local * full.length * 1.15)));
+        const caret = Math.floor(u * 6) % 2 === 0 ? ' |' : '';
+        drawPill(shown + caret, W / 2, 740, 'rgba(255,255,255,0.1)', '#FFFFFF', 'rgba(255,255,255,0.2)', 40, 38, 86, 1);
+        drawText('原生 C# 推流 ~14.5 FPS · 可见鼠标指针 · 剪贴板自动恢复', W / 2, 920, 26, 500, '#94A3B8');
+
+        // 鼠标指针轨迹
+        const mx = 540 + Math.sin(u * Math.PI * 2) * 270;
+        const my = 640 + Math.sin(u * Math.PI * 4) * 90;
+        ctx.save(); ctx.translate(mx, my);
+        ctx.fillStyle = '#FFFFFF'; ctx.strokeStyle = '#000000'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(36, 20); ctx.lineTo(16, 25); ctx.lineTo(10, 46); ctx.closePath();
+        ctx.fill(); ctx.stroke();
+        ctx.restore();
+
+        // 手机平滑旋转 90° 成横屏触控板
+        const rot = -Math.PI / 2 * (1 - easeOut(u * 1.8));
+        ctx.save(); ctx.translate(W / 2, 1340); ctx.rotate(rot);
+        rr(-310, -165, 620, 330, 42);
+        ctx.fillStyle = '#1B1C24'; ctx.fill();
+        ctx.strokeStyle = 'rgba(245,158,11,0.65)'; ctx.lineWidth = 4; ctx.stroke();
+        drawText('全屏触控板 · 旋转 90°', 0, -24, 38, 700, '#FFFFFF');
+        drawText('单指移动 · 双击 · 右键 · 触控微震', 0, 42, 26, 500, '#A1A1AA');
+        ctx.restore();
+      }
+
+      // 幕 6: 跨屏接力与通知镜像 (19 - 22)
+      function scene6(u) {
+        drawText('04 · 跨屏接力与通知镜像', W / 2, 280, 34, 700, '#34D399');
+        drawText('验证码秒弹出，网页一键续看', W / 2, 370, 60, 800, '#FFFFFF');
+
+        const s1 = easeBack(u * 2.4);
+        ctx.save(); ctx.translate(W / 2, 740); ctx.scale(s1, s1);
+        rr(-430, -190, 860, 380, 40);
+        ctx.fillStyle = 'rgba(20,21,28,0.95)'; ctx.fill();
+        ctx.strokeStyle = 'rgba(16,163,127,0.55)'; ctx.lineWidth = 3; ctx.stroke();
+        drawText('手机短信验证码 → Windows 提醒', 0, -100, 30, 500, '#9A9AA8');
+        drawText('8 4 2 9 1 6', 0, 0, 96, 820, '#34D399');
+        drawPill('✓ 点击已自动复制到电脑剪贴板', 0, 118, 'rgba(16,163,127,0.2)', '#6EE7B7', null, 28, 30, 56, 1);
+        ctx.restore();
+
+        const s2 = easeBack((u - 0.22) * 2.4);
+        ctx.save(); ctx.translate(W / 2, 1260); ctx.scale(s2, s2);
+        rr(-430, -165, 860, 330, 40);
+        ctx.fillStyle = 'rgba(20,21,28,0.95)'; ctx.fill();
+        ctx.strokeStyle = 'rgba(56,189,248,0.5)'; ctx.lineWidth = 3; ctx.stroke();
+        drawText('手机链接接力 → 电脑默认浏览器', 0, -82, 30, 500, '#9A9AA8');
+        drawText('↗  一键在电脑打开', 0, 12, 54, 780, '#FFFFFF');
+        drawPill('UDP 局域网自动发现 · 动态桌面小组件', 0, 102, 'rgba(56,189,248,0.2)', '#7DD3FC', null, 26, 28, 52, 1);
+        ctx.restore();
+      }
+
+      // 幕 7: 隐私安全与硬核数据 (22 - 25)
+      function scene7(u) {
+        drawText('05 · 双端加固与零云端隐私', W / 2, 280, 34, 700, '#6EE7B7');
+        drawText('数据永远只留在你的局域网', W / 2, 370, 60, 800, '#FFFFFF');
+
+        // 4 位 PIN 逐个弹入
+        ['4', '8', '2', '1'].forEach((d, i) => {
+          const s = easeBack((u - i * 0.08) * 3);
+          const x = 255 + i * 190;
+          ctx.save(); ctx.translate(x, 680); ctx.scale(s, s);
+          rr(-70, -88, 140, 176, 30);
+          ctx.fillStyle = '#1B1C25'; ctx.fill();
+          ctx.strokeStyle = 'rgba(16,163,127,0.7)'; ctx.lineWidth = 4; ctx.stroke();
+          drawText(d, 0, 4, 78, 820, '#FFFFFF');
+          ctx.restore();
+        });
+        drawText('公共 Wi-Fi 支持 4 位 PIN 配对码保护', W / 2, 855, 30, 500, '#9A9AA8');
+
+        // 4 项指标卡片
+        const ms = [
+          ['14.5 FPS', '原生 C# 抓屏推流'],
+          ['140 KB', 'R8 混淆正式 APK'],
+          ['0 Byte', '第三方云端上传'],
+          ['100%', '局域网原画直连'],
+        ];
+        ms.forEach(([v, l], i) => {
+          const col = i % 2, row = Math.floor(i / 2);
+          const bx = 110 + col * 440, by = 990 + row * 225;
+          const a = easeOut((u - 0.15 - i * 0.08) * 2.8);
+          ctx.save(); ctx.globalAlpha = a;
+          rr(bx, by, 420, 190, 32);
+          ctx.fillStyle = 'rgba(20,21,28,0.92)'; ctx.fill();
+          ctx.strokeStyle = 'rgba(255,255,255,0.14)'; ctx.lineWidth = 2.5; ctx.stroke();
+          drawText(v, bx + 210, by + 76, 60, 820, '#FFFFFF');
+          drawText(l, bx + 210, by + 138, 28, 500, '#9A9AA8');
+          ctx.restore();
+        });
+      }
+
+      // 幕 8: 品牌落版 + GitHub 账户头像 (25 - 28)
+      function scene8(u) {
+        const a = easeOut(u * 2.5);
+        for (let i = 0; i < 2; i++) {
+          const rp = ((u * 0.9 + i * 0.5) % 1);
+          ctx.strokeStyle = `rgba(16,163,127,${(1 - rp) * 0.45})`; ctx.lineWidth = 3;
+          ctx.beginPath(); ctx.arc(W / 2, 560, 110 + rp * 340, 0, Math.PI * 2); ctx.stroke();
+        }
+        drawMiDropIcon(W / 2, 560, 220 * easeBack(u * 2.4), a);
+        drawText('让设备之间，再无边界。', W / 2, 820, 74, 820, '#FFFFFF', 'center', a);
+        drawPill('Android / 小米手机  ⇄  Windows 10/11  ·  完全免费', W / 2, 955, 'rgba(255,255,255,0.08)', '#E4E4E7', 'rgba(255,255,255,0.16)', 28, 30, 64, a);
+
+        // GitHub 作者账户与头像名片
+        const cs = easeBack((u - 0.14) * 2.4);
+        ctx.save(); ctx.translate(W / 2, 1210); ctx.scale(cs, cs);
+        rr(-340, -90, 680, 180, 90);
+        ctx.fillStyle = 'rgba(255,255,255,0.09)'; ctx.fill();
+        ctx.strokeStyle = 'rgba(255,255,255,0.24)'; ctx.lineWidth = 3; ctx.stroke();
+
+        // 圆形头像
+        ctx.save();
+        ctx.beginPath(); ctx.arc(-245, 0, 66, 0, Math.PI * 2); ctx.clip();
+        if (avatarReady) {
+          ctx.drawImage(avatar, -311, -66, 132, 132);
+        } else {
+          ctx.fillStyle = '#1E293B'; ctx.fillRect(-311, -66, 132, 132);
+          drawText('Z', -245, 2, 64, 800, '#FFFFFF');
+        }
+        ctx.restore();
+        ctx.strokeStyle = 'rgba(255,255,255,0.38)'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(-245, 0, 66, 0, Math.PI * 2); ctx.stroke();
+
+        drawText('ZUCK-Wang520', -150, -18, 46, 800, '#FFFFFF', 'left');
+        drawText('github.com/ZUCK-Wang520', -150, 34, 28, 500, '#A1A1AA', 'left');
+        ctx.restore();
+
+        drawText('MiDrop 为独立开发工具，与小米公司及微软公司无官方隶属关系。', W / 2, 1480, 22, 400, 'rgba(255,255,255,0.44)', 'center', a);
+      }
+
+      const ACTS = [
+        [0, 3.5, '01 / 品牌登场', scene1],
+        [3.5, 7.0, '02 / 核心哲学', scene2],
+        [7.0, 11.5, '03 / 无损互传', scene3],
+        [11.5, 15.0, '04 / 后台投屏', scene4],
+        [15.0, 19.0, '05 / 双向控屏', scene5],
+        [19.0, 22.0, '06 / 跨屏接力', scene6],
+        [22.0, 25.0, '07 / 隐私加固', scene7],
+        [25.0, 28.0, '08 / 作者落版', scene8],
+      ];
+
+      function render(t) {
+        drawBackdrop(t);
+        const act = ACTS.find((a, i) => t >= a[0] && (t < a[1] || i === ACTS.length - 1));
+        const u = clamp((t - act[0]) / (act[1] - act[0]));
+        act[3](u);
+        drawChrome(t, act[2]);
+
+        actLabel.textContent = act[2];
+        scrubFill.style.width = `${clamp(t / DURATION) * 100}%`;
+        timeTxt.textContent = `${t.toFixed(1).padStart(4, '0')}s / ${DURATION.toFixed(1)}s`;
+      }
+
+      function tick(now) {
+        const dt = (now - lastTs) / 1000;
+        lastTs = now;
+        if (playing) {
+          elapsed += dt;
+          if (elapsed >= DURATION) {
+            elapsed = DURATION;
+            if (!exporting) {
+              playing = false;
+              playBtn.textContent = '播放';
+            }
+          }
+        }
+        render(elapsed);
+        requestAnimationFrame(tick);
+      }
+
+      playBtn.addEventListener('click', () => {
+        if (exporting) return;
+        if (elapsed >= DURATION) elapsed = 0;
+        playing = !playing;
+        playBtn.textContent = playing ? '暂停' : '播放';
+      });
+      replayBtn.addEventListener('click', () => {
+        if (exporting) return;
+        elapsed = 0; playing = true; playBtn.textContent = '暂停';
+      });
+      scrub.addEventListener('click', (e) => {
+        if (exporting) return;
+        const r = scrub.getBoundingClientRect();
+        elapsed = clamp((e.clientX - r.left) / r.width) * DURATION;
+        render(elapsed);
+      });
+
+      // 一键导出 1080×1920 超清抖音视频
+      exportBtn.addEventListener('click', () => {
+        if (exporting) return;
+        if (typeof MediaRecorder === 'undefined' || !canvas.captureStream) {
+          statusEl.textContent = '当前浏览器不支持内置录制，请使用新版 Chrome 或 Edge 打开。';
+          return;
+        }
+        const candidates = [
+          ['video/mp4;codecs=avc1.42E01E', 'mp4'],
+          ['video/mp4', 'mp4'],
+          ['video/webm;codecs=vp9', 'webm'],
+          ['video/webm;codecs=vp8', 'webm'],
+          ['video/webm', 'webm'],
+        ];
+        const picked = candidates.find(([m]) => MediaRecorder.isTypeSupported(m)) || ['video/webm', 'webm'];
+        const [mimeType, ext] = picked;
+
+        exporting = true;
+        exportBtn.disabled = true;
+        playBtn.disabled = true;
+        replayBtn.disabled = true;
+        statusEl.textContent = `正在录制 1080×1920 视频（约 28 秒，请勿关闭页面）...`;
+
+        const stream = canvas.captureStream(60);
+        const recorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 8_000_000 });
+        const chunks = [];
+        recorder.ondataavailable = (ev) => { if (ev.data && ev.data.size > 0) chunks.push(ev.data); };
+        recorder.onstop = () => {
+          const blob = new Blob(chunks, { type: mimeType });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `MiDrop-Douyin-1080x1920.${ext}`;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 5000);
+
+          exporting = false;
+          exportBtn.disabled = false;
+          playBtn.disabled = false;
+          replayBtn.disabled = false;
+          playing = false;
+          playBtn.textContent = '播放';
+          statusEl.textContent = `✅ 导出成功：MiDrop-Douyin-1080x1920.${ext}（${(blob.size / 1024 / 1024).toFixed(1)} MB）`;
+        };
+
+        elapsed = 0;
+        playing = true;
+        lastTs = performance.now();
+        recorder.start(250);
+
+        const watch = setInterval(() => {
+          if (elapsed >= DURATION) {
+            clearInterval(watch);
+            setTimeout(() => recorder.stop(), 180);
+          }
+        }, 120);
+      });
+
+      render(0);
+      requestAnimationFrame(tick);
+    })();
+  </script>
+</body>
+</html>
