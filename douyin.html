@@ -76,6 +76,7 @@
         <button type="button" class="btn-primary" id="exportBtn">导出 MP4 视频</button>
       </div>
       <div class="status" id="status"></div>
+      <video id="outPreview" controls playsinline style="display:none;width:100%;max-height:240px;border-radius:12px;background:#000;margin-top:4px;"></video>
     </div>
   </div>
 
@@ -95,6 +96,7 @@
       const replayBtn = document.getElementById('replayBtn');
       const exportBtn = document.getElementById('exportBtn');
       const statusEl = document.getElementById('status');
+      const outPreview = document.getElementById('outPreview');
 
       let elapsed = 0, playing = true, exporting = false, lastTs = performance.now();
 
@@ -538,24 +540,37 @@
           return false;
         }
         const fps = 30;
+        const frameDurUs = Math.round(1_000_000 / fps);
         const totalFrames = Math.round(DURATION * fps);
-        const codecCandidates = ['avc1.4D002A', 'avc1.640028', 'avc1.420028', 'avc1.42E01F'];
-        let chosenCodec = null;
+        // 优先使用兼容性最强的 Constrained Baseline / Main Profile（Windows、抖音、iOS 全兼容）
+        const codecCandidates = ['avc1.42E028', 'avc1.4D002A', 'avc1.640028', 'avc1.420028'];
+        let chosenCfg = null;
         for (const codec of codecCandidates) {
-          try {
-            const sup = await VideoEncoder.isConfigSupported({
-              codec, width: W, height: H, bitrate: 6_000_000, framerate: fps,
-            });
-            if (sup && sup.supported) { chosenCodec = codec; break; }
-          } catch {}
+          for (const hw of ['prefer-software', 'no-preference']) {
+            const cfg = {
+              codec,
+              width: W,
+              height: H,
+              bitrate: 5_000_000,
+              framerate: fps,
+              avc: { format: 'avc' },
+              hardwareAcceleration: hw,
+            };
+            try {
+              const sup = await VideoEncoder.isConfigSupported(cfg);
+              if (sup && sup.supported) { chosenCfg = cfg; break; }
+            } catch {}
+          }
+          if (chosenCfg) break;
         }
-        if (!chosenCodec) return false;
+        if (!chosenCfg) return false;
 
         const target = new Mp4Muxer.ArrayBufferTarget();
         const muxer = new Mp4Muxer.Muxer({
           target,
-          video: { codec: 'avc', width: W, height: H },
+          video: { codec: 'avc', width: W, height: H, frameRate: fps },
           fastStart: 'in-memory',
+          firstTimestampBehavior: 'offset',
         });
 
         let encodeErr = null;
@@ -563,14 +578,7 @@
           output: (chunk, meta) => muxer.addVideoChunk(chunk, meta),
           error: (e) => { encodeErr = e; },
         });
-        encoder.configure({
-          codec: chosenCodec,
-          width: W,
-          height: H,
-          bitrate: 6_000_000,
-          framerate: fps,
-          latencyMode: 'quality',
-        });
+        encoder.configure({ ...chosenCfg, latencyMode: 'quality' });
 
         for (let i = 0; i < totalFrames; i++) {
           if (encodeErr) throw encodeErr;
@@ -578,11 +586,13 @@
           elapsed = t;
           render(t);
 
-          const frame = new VideoFrame(canvas, { timestamp: Math.round(i * 1_000_000 / fps) });
+          const frame = new VideoFrame(canvas, {
+            timestamp: i * frameDurUs,
+            duration: frameDurUs,
+          });
           encoder.encode(frame, { keyFrame: i % (fps * 2) === 0 });
           frame.close();
 
-          // 防止编码队列积压过高内存
           while (encoder.encodeQueueSize > 6) {
             await new Promise((r) => setTimeout(r, 8));
           }
@@ -600,14 +610,15 @@
 
         const blob = new Blob([target.buffer], { type: 'video/mp4' });
         const url = URL.createObjectURL(blob);
+        outPreview.src = url;
+        outPreview.style.display = 'block';
         const a = document.createElement('a');
         a.href = url;
         a.download = 'MiDrop-Douyin-1080x1920.mp4';
         document.body.appendChild(a);
         a.click();
         a.remove();
-        setTimeout(() => URL.revokeObjectURL(url), 10000);
-        return `已导出标准 MP4：MiDrop-Douyin-1080x1920.mp4（${(blob.size / 1024 / 1024).toFixed(1)} MB）`;
+        return `已导出标准 MP4（${chosenCfg.codec}）：${(blob.size / 1024 / 1024).toFixed(1)} MB — 下方可立即试播`;
       }
 
       exportBtn.addEventListener('click', async () => {
