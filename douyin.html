@@ -6,6 +6,7 @@
   <meta name="color-scheme" content="dark">
   <title>MiDrop 竖版宣传片 — 导出抖音视频 (1080×1920)</title>
   <link rel="icon" type="image/svg+xml" href="./icon.svg">
+  <script src="./assets/mp4-muxer.min.js"></script>
   <style>
     :root { --bg: #08080A; --surface: #141417; --text: #F5F5F7; --muted: #86868B; --border: rgba(255,255,255,0.1); }
     *, *::before, *::after { box-sizing: border-box; }
@@ -72,7 +73,7 @@
       <div class="actions">
         <button type="button" class="btn-ghost" id="playBtn">暂停</button>
         <button type="button" class="btn-ghost" id="replayBtn">重播</button>
-        <button type="button" class="btn-primary" id="exportBtn">导出抖音视频</button>
+        <button type="button" class="btn-primary" id="exportBtn">导出 MP4 视频</button>
       </div>
       <div class="status" id="status"></div>
     </div>
@@ -532,23 +533,85 @@
         render(elapsed);
       });
 
-      exportBtn.addEventListener('click', () => {
-        if (exporting) return;
-        if (typeof MediaRecorder === 'undefined' || !canvas.captureStream) {
-          statusEl.textContent = '请使用新版 Chrome 或 Edge 打开此页面导出。';
-          return;
+      async function exportWithWebCodecsMp4(setUiStatus) {
+        if (typeof VideoEncoder === 'undefined' || typeof VideoFrame === 'undefined' || typeof Mp4Muxer === 'undefined') {
+          return false;
         }
-        // WebM VP9/VP8 在 Chrome/Edge 下最稳定；H.264 MP4 在部分版本仅声明支持但 stop() 会挂起
-        const candidates = [
-          ['video/webm;codecs=vp9', 'webm'],
-          ['video/webm;codecs=vp8', 'webm'],
-          ['video/webm', 'webm'],
-          ['video/mp4;codecs=avc1.42E01E', 'mp4'],
-          ['video/mp4', 'mp4'],
-        ];
-        const [mimeType, ext] = candidates.find(([m]) => {
-          try { return MediaRecorder.isTypeSupported(m); } catch { return false; }
-        }) || ['video/webm', 'webm'];
+        const fps = 30;
+        const totalFrames = Math.round(DURATION * fps);
+        const codecCandidates = ['avc1.4D002A', 'avc1.640028', 'avc1.420028', 'avc1.42E01F'];
+        let chosenCodec = null;
+        for (const codec of codecCandidates) {
+          try {
+            const sup = await VideoEncoder.isConfigSupported({
+              codec, width: W, height: H, bitrate: 6_000_000, framerate: fps,
+            });
+            if (sup && sup.supported) { chosenCodec = codec; break; }
+          } catch {}
+        }
+        if (!chosenCodec) return false;
+
+        const target = new Mp4Muxer.ArrayBufferTarget();
+        const muxer = new Mp4Muxer.Muxer({
+          target,
+          video: { codec: 'avc', width: W, height: H },
+          fastStart: 'in-memory',
+        });
+
+        let encodeErr = null;
+        const encoder = new VideoEncoder({
+          output: (chunk, meta) => muxer.addVideoChunk(chunk, meta),
+          error: (e) => { encodeErr = e; },
+        });
+        encoder.configure({
+          codec: chosenCodec,
+          width: W,
+          height: H,
+          bitrate: 6_000_000,
+          framerate: fps,
+          latencyMode: 'quality',
+        });
+
+        for (let i = 0; i < totalFrames; i++) {
+          if (encodeErr) throw encodeErr;
+          const t = i / fps;
+          elapsed = t;
+          render(t);
+
+          const frame = new VideoFrame(canvas, { timestamp: Math.round(i * 1_000_000 / fps) });
+          encoder.encode(frame, { keyFrame: i % (fps * 2) === 0 });
+          frame.close();
+
+          // 防止编码队列积压过高内存
+          while (encoder.encodeQueueSize > 6) {
+            await new Promise((r) => setTimeout(r, 8));
+          }
+          if (i % 6 === 0 || i === totalFrames - 1) {
+            const pct = Math.round(((i + 1) / totalFrames) * 100);
+            setUiStatus(`正在生成标准 MP4 · ${pct}%（${i + 1} / ${totalFrames} 帧）`);
+            await new Promise((r) => setTimeout(r, 0));
+          }
+        }
+
+        setUiStatus('正在封装标准 MP4 文件…');
+        await encoder.flush();
+        encoder.close();
+        muxer.finalize();
+
+        const blob = new Blob([target.buffer], { type: 'video/mp4' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'MiDrop-Douyin-1080x1920.mp4';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 10000);
+        return `已导出标准 MP4：MiDrop-Douyin-1080x1920.mp4（${(blob.size / 1024 / 1024).toFixed(1)} MB）`;
+      }
+
+      exportBtn.addEventListener('click', async () => {
+        if (exporting) return;
 
         let finished = false;
         let recorder = null;
@@ -567,6 +630,39 @@
           playBtn.textContent = '播放';
           statusEl.textContent = msg;
         }
+
+        exporting = true;
+        exportBtn.disabled = true;
+        playBtn.disabled = true;
+        replayBtn.disabled = true;
+        playing = false;
+        statusEl.textContent = '正在初始化 H.264 MP4 编码器…';
+
+        // 优先使用 WebCodecs + mp4-muxer 逐帧生成真正标准 H.264 MP4
+        try {
+          const mp4Msg = await exportWithWebCodecsMp4((m) => { statusEl.textContent = m; });
+          if (mp4Msg) {
+            resetUi(mp4Msg);
+            return;
+          }
+        } catch (err) {
+          console.warn('WebCodecs MP4 fallback:', err);
+          statusEl.textContent = 'MP4 编码器不可用，自动切换为 WebM 导出…';
+        }
+
+        // 兜底：MediaRecorder WebM
+        if (typeof MediaRecorder === 'undefined' || !canvas.captureStream) {
+          resetUi('请使用新版 Chrome 或 Edge 打开此页面导出。');
+          return;
+        }
+        const candidates = [
+          ['video/webm;codecs=vp9', 'webm'],
+          ['video/webm;codecs=vp8', 'webm'],
+          ['video/webm', 'webm'],
+        ];
+        const [mimeType, ext] = candidates.find(([m]) => {
+          try { return MediaRecorder.isTypeSupported(m); } catch { return false; }
+        }) || ['video/webm', 'webm'];
 
         function saveBlob() {
           if (finished) return;
@@ -591,12 +687,6 @@
           }
         }
 
-        exporting = true;
-        exportBtn.disabled = true;
-        playBtn.disabled = true;
-        replayBtn.disabled = true;
-        statusEl.textContent = `准备录制 1080×1920（${ext.toUpperCase()}）…`;
-
         try {
           const stream = canvas.captureStream(30);
           const opts = { videoBitsPerSecond: 6_000_000 };
@@ -609,9 +699,7 @@
             finished = true;
             resetUi('录制出错：' + (ev.error?.message || '编码器不可用'));
           };
-          recorder.onstop = () => {
-            saveBlob();
-          };
+          recorder.onstop = () => { saveBlob(); };
 
           elapsed = 0;
           playing = true;
@@ -633,12 +721,8 @@
                 try {
                   if (recorder.state !== 'inactive') recorder.stop();
                   else saveBlob();
-                } catch {
-                  saveBlob();
-                }
-                stopTimer = setTimeout(() => {
-                  if (!finished) saveBlob();
-                }, 3000);
+                } catch { saveBlob(); }
+                stopTimer = setTimeout(() => { if (!finished) saveBlob(); }, 3000);
               }, 260);
             }
           }, 150);
