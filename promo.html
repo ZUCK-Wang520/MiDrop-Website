@@ -196,10 +196,10 @@
       box-shadow: 0 24px 60px -16px rgba(0,0,0,0.8);
       position: relative;
     }
-    .logo-box-mi { background: linear-gradient(145deg, #FF7A18, #FF5500); box-shadow: 0 20px 60px -10px rgba(255,105,0,0.45); }
+    .logo-box-mi { background: linear-gradient(145deg, #F59E0B, #EA580C); box-shadow: 0 20px 60px -10px rgba(234,88,12,0.38); }
     .logo-box-midrop { background: #141418; transform: scale(1.18); box-shadow: 0 24px 70px -10px rgba(16,163,127,0.42); }
     .logo-box-midrop img { width: 100%; height: 100%; border-radius: 26%; display: block; }
-    .logo-box-win { background: linear-gradient(145deg, #0EA5E9, #2563EB); box-shadow: 0 20px 60px -10px rgba(56,189,248,0.45); }
+    .logo-box-win { background: linear-gradient(145deg, #0EA5E9, #2563EB); box-shadow: 0 20px 60px -10px rgba(56,189,248,0.4); }
     .logo-label { font-size: clamp(11px, 1vw, 13px); font-weight: 600; color: rgba(255,255,255,0.82); }
     .x-link {
       font-size: clamp(18px, 2vw, 26px); font-weight: 300; color: rgba(255,255,255,0.42);
@@ -478,20 +478,20 @@
         <span class="pill-link"><i class="hud-dot"></i><span id="actPill">01 / 品牌登场</span></span>
       </div>
 
-      <!-- 左下常驻品牌联合标志 -->
+      <!-- 左下常驻通用设备标志 -->
       <div class="brand-hud">
-        <span class="mini-mi" title="Xiaomi">
-          <svg viewBox="0 0 24 24" width="10" height="10" fill="#FFF"><path d="M4 6h10.5A3.5 3.5 0 0 1 18 9.5V18h-2.8V9.8a1 1 0 0 0-1-1H6.8V18H4V6zm5.5 5h2.7v7H9.5v-7zm9.5-5H22v12h-3V6z"/></svg>
+        <span class="mini-mi" title="智能手机">
+          <svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="#FFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M10.5 18h3"/></svg>
         </span>
-        <span>小米手机</span>
-        <span class="sep">×</span>
+        <span>Android / 小米手机</span>
+        <span class="sep">⇄</span>
         <img src="./icon.svg" alt="" width="15" height="15" style="border-radius:4px">
         <strong style="color:#FFF">MiDrop</strong>
-        <span class="sep">×</span>
-        <span class="mini-win" title="Windows">
-          <svg viewBox="0 0 24 24" width="13" height="13" fill="#38BDF8"><path d="M3 3h8.5v8.5H3V3zm9.5 0H21v8.5h-8.5V3zM3 12.5h8.5V21H3v-8.5zm9.5 0H21V21h-8.5v-8.5z"/></svg>
+        <span class="sep">⇄</span>
+        <span class="mini-win" title="桌面电脑">
+          <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="#38BDF8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="4" width="19" height="13" rx="2"/><path d="M8 20.5h8M12 17v3.5"/></svg>
         </span>
-        <span>Windows</span>
+        <span>Windows 电脑</span>
       </div>
       <div class="telemetry-hud" id="teleHud">60 FPS · LAN DIRECT · 0 BYTE CLOUD</div>
 
@@ -503,11 +503,12 @@
         <div class="brand-lockup">
           <div class="logo-tile">
             <div class="logo-box logo-box-mi">
-              <svg viewBox="0 0 64 64" width="54%" height="54%" fill="#FFFFFF" aria-label="Xiaomi">
-                <path d="M10 17h27a9 9 0 0 1 9 9v21h-8V27a2.5 2.5 0 0 0-2.5-2.5H18V47h-8V17zm13.5 13h7.5v17h-7.5V30zm26.5-13h8v30h-8V17z"/>
+              <svg viewBox="0 0 24 24" width="52%" height="52%" fill="none" stroke="#FFFFFF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-label="智能手机">
+                <rect x="6" y="2.5" width="12" height="19" rx="2.8"/>
+                <path d="M10.5 5.8h3M10.5 18.2h3"/>
               </svg>
             </div>
-            <span class="logo-label">小米手机</span>
+            <span class="logo-label">Android / 小米手机</span>
           </div>
           <span class="x-link">⇄</span>
           <div class="logo-tile">
@@ -519,8 +520,9 @@
           <span class="x-link">⇄</span>
           <div class="logo-tile">
             <div class="logo-box logo-box-win">
-              <svg viewBox="0 0 48 48" width="48%" height="48%" fill="#FFFFFF" aria-label="Windows">
-                <path d="M6 6h16.5v16.5H6V6zm19.5 0H42v16.5H25.5V6zM6 25.5h16.5V42H6V25.5zm19.5 0H42V42H25.5V25.5z"/>
+              <svg viewBox="0 0 24 24" width="52%" height="52%" fill="none" stroke="#FFFFFF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-label="桌面电脑">
+                <rect x="2.5" y="4" width="19" height="13" rx="2.2"/>
+                <path d="M8 20.5h8M12 17v3.5"/>
               </svg>
             </div>
             <span class="logo-label">Windows 电脑</span>
@@ -549,7 +551,7 @@
         <div class="transfer-scene">
           <div class="hw-phone">
             <div class="hw-phone-top">
-              <span class="hw-badge"><span class="mini-mi"><svg viewBox="0 0 24 24" width="9" height="9" fill="#FFF"><path d="M4 6h10.5A3.5 3.5 0 0 1 18 9.5V18h-2.8V9.8a1 1 0 0 0-1-1H6.8V18H4V6zm5.5 5h2.7v7H9.5v-7zm9.5-5H22v12h-3V6z"/></svg></span>小米手机</span>
+              <span class="hw-badge"><span class="mini-mi"><svg viewBox="0 0 24 24" width="9" height="9" fill="none" stroke="#FFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M10.5 18h3"/></svg></span>小米手机</span>
               <span style="color:#34D399">●</span>
             </div>
             <div class="hw-file-stack">
@@ -567,7 +569,7 @@
 
           <div class="hw-pc">
             <div class="hw-phone-top">
-              <span class="hw-badge"><svg viewBox="0 0 24 24" width="13" height="13" fill="#38BDF8"><path d="M3 3h8.5v8.5H3V3zm9.5 0H21v8.5h-8.5V3zM3 12.5h8.5V21H3v-8.5zm9.5 0H21V21h-8.5v-8.5z"/></svg>Windows 电脑</span>
+              <span class="hw-badge"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="#38BDF8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="4" width="19" height="13" rx="2"/><path d="M8 20.5h8M12 17v3.5"/></svg>Windows 电脑</span>
               <span style="color:#7DD3FC">下载\MiDrop</span>
             </div>
             <div class="folder-grid">
@@ -595,7 +597,7 @@
           </div>
           <div class="float-win">
             <div class="float-bar">
-              <span class="hw-badge"><svg viewBox="0 0 24 24" width="12" height="12" fill="#38BDF8"><path d="M3 3h8.5v8.5H3V3zm9.5 0H21v8.5h-8.5V3zM3 12.5h8.5V21H3v-8.5zm9.5 0H21V21h-8.5v-8.5z"/></svg>独立手机窗口</span>
+              <span class="hw-badge"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="#38BDF8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="4" width="19" height="13" rx="2"/><path d="M8 20.5h8M12 17v3.5"/></svg>独立手机窗口</span>
               <span class="pin-chip">置顶 · 8ms</span>
             </div>
             <div class="mini-screen" style="border-radius:12px;">
@@ -669,10 +671,10 @@
         </div>
         <h2 class="headline shimmer-text">让设备之间，再无边界。</h2>
         <div class="partner-strip">
-          <span class="mini-mi"><svg viewBox="0 0 24 24" width="10" height="10" fill="#FFF"><path d="M4 6h10.5A3.5 3.5 0 0 1 18 9.5V18h-2.8V9.8a1 1 0 0 0-1-1H6.8V18H4V6zm5.5 5h2.7v7H9.5v-7zm9.5-5H22v12h-3V6z"/></svg></span>
-          <span>小米手机</span>
-          <span style="opacity:0.4">×</span>
-          <svg viewBox="0 0 24 24" width="14" height="14" fill="#38BDF8"><path d="M3 3h8.5v8.5H3V3zm9.5 0H21v8.5h-8.5V3zM3 12.5h8.5V21H3v-8.5zm9.5 0H21V21h-8.5v-8.5z"/></svg>
+          <span class="mini-mi"><svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="#FFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M10.5 18h3"/></svg></span>
+          <span>兼容 Android / 小米手机</span>
+          <span style="opacity:0.4">⇄</span>
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#38BDF8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="4" width="19" height="13" rx="2"/><path d="M8 20.5h8M12 17v3.5"/></svg>
           <span>Windows 10 / 11</span>
           <span style="opacity:0.4">·</span>
           <span>完全免费</span>
@@ -681,6 +683,7 @@
           <a class="btn btn-light" href="./index.html#download">立即下载体验</a>
           <button type="button" class="btn btn-ghost" id="replayBtn">↻ 重播宣传片</button>
         </div>
+        <p style="margin:18px 0 0;font-size:11px;color:rgba(255,255,255,0.42);text-align:center;">MiDrop 为独立开发工具，与小米公司及微软公司无官方隶属、授权或联名关系。</p>
       </section>
     </div>
   </div>
