@@ -1,0 +1,884 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <title>MiDrop 宣传片 — 一念即达，多屏无缝</title>
+  <link rel="icon" type="image/svg+xml" href="./icon.svg">
+  <style>
+    :root {
+      --bg: #060608;
+      --surface: #121216;
+      --text: #F5F5F7;
+      --muted: #8E8E98;
+      --accent: #10A37F;
+      --accent-glow: rgba(16, 163, 127, 0.35);
+      --border: rgba(255, 255, 255, 0.12);
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", "PingFang SC", "MiSans", "Microsoft YaHei UI", sans-serif;
+      -webkit-font-smoothing: antialiased;
+      overflow: hidden;
+    }
+
+    .player-shell {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      display: grid;
+      place-items: center;
+      padding: 18px;
+      background:
+        radial-gradient(ellipse 65% 55% at 50% 45%, rgba(255,255,255,0.04), transparent 70%),
+        var(--bg);
+    }
+
+    /* 16:9 电影画幅 */
+    .stage-frame {
+      position: relative;
+      width: min(100%, calc((100vh - 96px) * 16 / 9), 1280px);
+      aspect-ratio: 16 / 9;
+      border-radius: 22px;
+      overflow: hidden;
+      background: #07070A;
+      border: 1px solid rgba(255,255,255,0.12);
+      box-shadow: 0 40px 120px -24px rgba(0,0,0,0.9), 0 0 0 1px rgba(255,255,255,0.04) inset;
+      user-select: none;
+    }
+    .stage-frame:fullscreen {
+      width: 100vw;
+      height: 100vh;
+      max-width: none;
+      border-radius: 0;
+      border: 0;
+    }
+
+    /* 背景光影与细网格 */
+    .bg-grid {
+      position: absolute;
+      inset: 0;
+      background-image:
+        linear-gradient(to right, rgba(255,255,255,0.035) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(255,255,255,0.035) 1px, transparent 1px);
+      background-size: 56px 56px;
+      mask-image: radial-gradient(ellipse 75% 70% at 50% 50%, #000 10%, transparent 80%);
+      -webkit-mask-image: radial-gradient(ellipse 75% 70% at 50% 50%, #000 10%, transparent 80%);
+      pointer-events: none;
+    }
+    .bg-orb {
+      position: absolute;
+      width: 62%;
+      height: 62%;
+      left: 19%;
+      top: 19%;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(255,255,255,0.09) 0%, rgba(16,163,127,0.08) 38%, transparent 72%);
+      filter: blur(42px);
+      pointer-events: none;
+      transition: transform 1.2s ease, opacity 1.2s ease;
+    }
+    .bg-particles {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      opacity: 0.55;
+    }
+
+    /* 幕布切换 */
+    .act {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 6% 7%;
+      opacity: 0;
+      pointer-events: none;
+      transform: scale(0.975) translateY(14px);
+      transition: opacity 0.65s cubic-bezier(0.22, 1, 0.36, 1), transform 0.78s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .act.is-active {
+      opacity: 1;
+      pointer-events: auto;
+      transform: scale(1) translateY(0);
+    }
+
+    .kicker {
+      font-size: clamp(11px, 1.15vw, 14px);
+      font-weight: 600;
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      color: var(--accent);
+      margin-bottom: 14px;
+      opacity: 0;
+      transform: translateY(10px);
+      transition: all 0.55s ease 0.12s;
+    }
+    .act.is-active .kicker { opacity: 1; transform: translateY(0); }
+
+    .headline {
+      margin: 0;
+      font-size: clamp(28px, 4.6vw, 62px);
+      font-weight: 780;
+      letter-spacing: -0.04em;
+      line-height: 1.1;
+      text-align: center;
+    }
+    .headline-sm {
+      font-size: clamp(22px, 3.1vw, 42px);
+    }
+    .subline {
+      margin: 14px 0 0;
+      font-size: clamp(13px, 1.55vw, 20px);
+      color: var(--muted);
+      text-align: center;
+      max-width: 72%;
+      line-height: 1.55;
+    }
+
+    .shimmer-text {
+      background: linear-gradient(120deg, #FFFFFF 28%, rgba(255,255,255,0.42) 50%, #FFFFFF 72%);
+      background-size: 220% 100%;
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      animation: shimmer 5s ease-in-out infinite;
+    }
+    @keyframes shimmer {
+      0%, 100% { background-position: 100% 50%; }
+      50% { background-position: 0% 50%; }
+    }
+
+    /* Act 1: 品牌开场 */
+    .logo-mark {
+      width: clamp(68px, 8vw, 108px);
+      height: clamp(68px, 8vw, 108px);
+      border-radius: 26%;
+      box-shadow: 0 24px 64px rgba(0,0,0,0.6), 0 0 0 1px rgba(255,255,255,0.16);
+      margin-bottom: 24px;
+      transform: scale(0.72);
+      opacity: 0;
+      transition: transform 0.85s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.6s ease;
+    }
+    .act.is-active .logo-mark { transform: scale(1); opacity: 1; }
+
+    /* Act 2: 无损互传 */
+    .transfer-scene {
+      position: relative;
+      width: 100%;
+      max-width: 880px;
+      display: grid;
+      grid-template-columns: 1fr 120px 1fr;
+      align-items: center;
+      gap: 12px;
+      margin-top: 28px;
+    }
+    .device-card {
+      padding: 18px;
+      border-radius: 20px;
+      background: rgba(24, 24, 29, 0.92);
+      border: 1px solid rgba(255,255,255,0.12);
+      box-shadow: 0 24px 60px -20px rgba(0,0,0,0.8);
+    }
+    .device-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 12px;
+    }
+    .device-head strong { color: #FFF; font-size: 13px; }
+    .dot-green { color: #34D399; }
+    .folder-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+    .folder {
+      padding: 10px 8px;
+      border-radius: 12px;
+      background: #202026;
+      border: 1px solid rgba(255,255,255,0.06);
+      font-size: 11px;
+      text-align: center;
+      color: #D4D4D8;
+      transition: all 0.4s ease;
+    }
+    .act.is-active .folder.lit {
+      border-color: rgba(16, 163, 127, 0.65);
+      background: rgba(16, 163, 127, 0.16);
+      color: #FFFFFF;
+      transform: translateY(-2px);
+    }
+    .transfer-beam {
+      position: relative;
+      height: 3px;
+      background: rgba(255,255,255,0.1);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .beam-packet {
+      position: absolute;
+      left: -34%;
+      top: -4px;
+      width: 34%;
+      height: 11px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, transparent, #34D399, #FFFFFF);
+      box-shadow: 0 0 18px #34D399;
+    }
+    .act.is-active .beam-packet {
+      animation: packetFly 1.5s cubic-bezier(0.35, 0, 0.25, 1) infinite;
+    }
+    @keyframes packetFly {
+      0% { left: -34%; }
+      100% { left: 100%; }
+    }
+    .speed-badge {
+      margin-top: 16px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: rgba(16,163,127,0.16);
+      border: 1px solid rgba(16,163,127,0.4);
+      font-size: 13px;
+      font-weight: 650;
+      color: #6EE7B7;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Act 3: 后台实时投屏 */
+    .mirror-scene {
+      position: relative;
+      width: 100%;
+      max-width: 780px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 54px;
+      margin-top: 24px;
+    }
+    .mini-phone {
+      width: 146px;
+      height: 256px;
+      border-radius: 28px;
+      background: linear-gradient(155deg, #25252C, #121216);
+      border: 1px solid rgba(255,255,255,0.2);
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      box-shadow: 0 28px 60px -18px rgba(0,0,0,0.85);
+    }
+    .mini-notch { width: 42px; height: 10px; border-radius: 99px; background: #000; margin: 0 auto; }
+    .mini-screen {
+      flex: 1;
+      border-radius: 16px;
+      background: linear-gradient(135deg, #1E293B, #0F172A);
+      position: relative;
+      overflow: hidden;
+      display: grid;
+      place-items: center;
+      padding: 10px;
+      text-align: center;
+      font-size: 11px;
+      color: rgba(255,255,255,0.85);
+    }
+    .tap-ripple {
+      position: absolute;
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      border: 2px solid #34D399;
+      opacity: 0;
+    }
+    .act.is-active .tap-ripple {
+      animation: rippleOut 1.8s ease-out infinite;
+    }
+    @keyframes rippleOut {
+      0% { transform: scale(0.35); opacity: 0.95; }
+      100% { transform: scale(2.8); opacity: 0; }
+    }
+    .float-win {
+      width: 220px;
+      height: 284px;
+      border-radius: 18px;
+      background: #141418;
+      border: 1px solid rgba(16,163,127,0.45);
+      box-shadow: 0 32px 80px -18px rgba(16,163,127,0.28);
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .float-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11px;
+      color: #D4D4D8;
+      padding: 2px 4px;
+    }
+    .pin-chip {
+      padding: 2px 8px;
+      border-radius: 99px;
+      background: rgba(255,255,255,0.12);
+      font-size: 10px;
+    }
+
+    /* Act 4: 横屏控电脑 */
+    .control-scene {
+      position: relative;
+      width: 100%;
+      max-width: 720px;
+      height: 240px;
+      margin-top: 26px;
+      border-radius: 20px;
+      background: #16161B;
+      border: 1px solid rgba(255,255,255,0.14);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      gap: 14px;
+      box-shadow: 0 28px 70px -20px rgba(0,0,0,0.85);
+    }
+    .type-bubble {
+      padding: 10px 20px;
+      border-radius: 999px;
+      background: rgba(255,255,255,0.08);
+      border: 1px solid rgba(255,255,255,0.12);
+      font-size: clamp(14px, 1.8vw, 20px);
+      font-weight: 600;
+      letter-spacing: 0.02em;
+    }
+    .caret {
+      display: inline-block;
+      width: 2px;
+      height: 1.05em;
+      background: #34D399;
+      vertical-align: -2px;
+      margin-left: 3px;
+      animation: blink 0.9s steps(1) infinite;
+    }
+    @keyframes blink { 50% { opacity: 0; } }
+    .demo-cursor {
+      position: absolute;
+      width: 20px;
+      height: 20px;
+      pointer-events: none;
+      filter: drop-shadow(0 4px 10px rgba(0,0,0,0.7));
+    }
+    .act.is-active .demo-cursor {
+      animation: glideCursor 4.4s cubic-bezier(0.37, 0, 0.63, 1) infinite;
+    }
+    @keyframes glideCursor {
+      0%, 100% { left: 22%; top: 32%; }
+      35% { left: 68%; top: 38%; }
+      68% { left: 52%; top: 72%; }
+    }
+    .ctrl-chips {
+      display: flex;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .ctrl-chips span {
+      padding: 5px 12px;
+      border-radius: 999px;
+      background: #232329;
+      border: 1px solid rgba(255,255,255,0.08);
+    }
+
+    /* Act 5: 接力与隐私 */
+    .security-scene {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 18px;
+      width: 100%;
+      max-width: 760px;
+      margin-top: 28px;
+    }
+    .sec-card {
+      padding: 24px;
+      border-radius: 20px;
+      background: rgba(24,24,29,0.92);
+      border: 1px solid rgba(255,255,255,0.12);
+      text-align: center;
+    }
+    .sec-card h4 { margin: 0 0 8px; font-size: 15px; color: var(--muted); font-weight: 560; }
+    .pin-row {
+      display: flex;
+      justify-content: center;
+      gap: 8px;
+      margin-top: 12px;
+    }
+    .pin-row span {
+      width: 44px;
+      height: 52px;
+      border-radius: 12px;
+      background: #25252D;
+      border: 1px solid rgba(255,255,255,0.14);
+      display: grid;
+      place-items: center;
+      font-size: 22px;
+      font-weight: 700;
+    }
+    .otp-code {
+      font-size: 32px;
+      font-weight: 780;
+      letter-spacing: 0.14em;
+      color: #34D399;
+      margin: 6px 0 4px;
+    }
+
+    /* Act 6: 结尾卡片 */
+    .cta-row {
+      margin-top: 28px;
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      height: 44px;
+      padding: 0 24px;
+      border-radius: 999px;
+      font-size: 14px;
+      font-weight: 650;
+      text-decoration: none;
+      cursor: pointer;
+      border: 0;
+      transition: transform 0.14s ease, opacity 0.14s ease;
+    }
+    .btn:active { transform: scale(0.95); }
+    .btn-light { background: #FFFFFF; color: #08080A; }
+    .btn-ghost { background: rgba(255,255,255,0.1); color: #FFFFFF; border: 1px solid rgba(255,255,255,0.16); }
+
+    /* 右上角返回 */
+    .top-bar {
+      position: absolute;
+      top: 14px;
+      left: 16px;
+      right: 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      z-index: 20;
+      pointer-events: none;
+    }
+    .pill-link {
+      pointer-events: auto;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 30px;
+      padding: 0 12px;
+      border-radius: 999px;
+      background: rgba(15,15,19,0.72);
+      border: 1px solid rgba(255,255,255,0.12);
+      backdrop-filter: blur(12px);
+      color: #E4E4E7;
+      font-size: 12px;
+      text-decoration: none;
+    }
+
+    /* 底部播控条 */
+    .controls {
+      position: fixed;
+      left: 50%;
+      bottom: 18px;
+      transform: translateX(-50%);
+      width: min(94vw, 920px);
+      padding: 10px 16px;
+      border-radius: 999px;
+      background: rgba(18, 18, 22, 0.84);
+      border: 1px solid rgba(255,255,255,0.12);
+      backdrop-filter: blur(18px);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      z-index: 30;
+    }
+    .ctrl-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      border: 0;
+      background: rgba(255,255,255,0.1);
+      color: #FFF;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: background 0.14s ease, transform 0.12s ease;
+    }
+    .ctrl-btn:hover { background: rgba(255,255,255,0.18); }
+    .ctrl-btn:active { transform: scale(0.92); }
+    .timeline-wrap {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 0;
+    }
+    .timeline {
+      position: relative;
+      height: 6px;
+      border-radius: 999px;
+      background: rgba(255,255,255,0.14);
+      cursor: pointer;
+      overflow: hidden;
+    }
+    .timeline-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #FFFFFF, #34D399);
+    }
+    .act-labels {
+      display: flex;
+      justify-content: space-between;
+      font-size: 10.5px;
+      color: var(--muted);
+    }
+    .act-labels span.on { color: #FFFFFF; font-weight: 600; }
+    .time-txt {
+      font-size: 12px;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+      min-width: 72px;
+      text-align: right;
+    }
+
+    @media (max-width: 760px) {
+      .player-shell { padding: 10px 10px 88px; }
+      .transfer-scene { grid-template-columns: 1fr; gap: 10px; }
+      .transfer-beam { display: none; }
+      .mirror-scene { gap: 18px; transform: scale(0.84); }
+      .security-scene { grid-template-columns: 1fr; gap: 10px; }
+      .act-labels { display: none; }
+      .time-txt { min-width: 56px; font-size: 11px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="player-shell">
+    <div class="stage-frame" id="stage">
+      <div class="bg-grid"></div>
+      <div class="bg-orb" id="bgOrb"></div>
+      <canvas class="bg-particles" id="particles"></canvas>
+
+      <div class="top-bar">
+        <a class="pill-link" href="./index.html">← 返回官网</a>
+        <span class="pill-link" id="actPill">01 / 开场</span>
+      </div>
+
+      <!-- Act 1: Brand reveal -->
+      <section class="act is-active" data-start="0" data-end="6" data-name="01 / 开场">
+        <img class="logo-mark" src="./icon.svg" alt="MiDrop">
+        <span class="kicker">MiDrop · v1.0</span>
+        <h1 class="headline shimmer-text">一念即达，多屏无缝。</h1>
+        <p class="subline">专为小米手机与 Windows 电脑打造的局域网跨端协作体验</p>
+      </section>
+
+      <!-- Act 2: Lossless transfer -->
+      <section class="act" data-start="6" data-end="14" data-name="02 / 无损互传">
+        <span class="kicker">01 · 无损极速互传</span>
+        <h2 class="headline headline-sm">拖拽、粘贴、分享，跑满内网 Wi-Fi。</h2>
+        <div class="transfer-scene">
+          <div class="device-card">
+            <div class="device-head"><strong>小米手机</strong><span class="dot-green">● 已连接</span></div>
+            <div class="folder-grid">
+              <div class="folder lit">4K 原片</div>
+              <div class="folder lit">Live 照片</div>
+              <div class="folder">整个文件夹</div>
+            </div>
+          </div>
+          <div class="transfer-beam"><span class="beam-packet"></span></div>
+          <div class="device-card">
+            <div class="device-head"><strong>Windows 电脑</strong><span>自动归档</span></div>
+            <div class="folder-grid">
+              <div class="folder lit">图片/</div>
+              <div class="folder lit">视频/</div>
+              <div class="folder lit">文档/</div>
+            </div>
+          </div>
+        </div>
+        <div class="speed-badge">原画质 0 压缩 · 42.6 MB/s · 2 MB 分片续传</div>
+      </section>
+
+      <!-- Act 3: Screen mirroring -->
+      <section class="act" data-start="14" data-end="22" data-name="03 / 后台投屏">
+        <span class="kicker">02 · 系统级后台实时投屏</span>
+        <h2 class="headline headline-sm">手机熄屏切后台，桌面照样丝滑操控。</h2>
+        <div class="mirror-scene">
+          <div class="mini-phone">
+            <div class="mini-notch"></div>
+            <div class="mini-screen">
+              <span>MediaProjection<br>实时推流中</span>
+              <span class="tap-ripple"></span>
+            </div>
+          </div>
+          <div class="float-win">
+            <div class="float-bar"><span>● 小米手机 · 8ms</span><span class="pin-chip">置顶</span></div>
+            <div class="mini-screen" style="border-radius:12px;">
+              <span>电脑鼠标直接点击<br>滚轮丝滑滑动</span>
+              <span class="tap-ripple" style="animation-delay:0.4s"></span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Act 4: Remote control PC -->
+      <section class="act" data-start="22" data-end="30" data-name="04 / 双向控屏">
+        <span class="kicker">03 · 全屏横屏控电脑</span>
+        <h2 class="headline headline-sm">手机变触控板，原生输入法打中文。</h2>
+        <div class="control-scene">
+          <div class="type-bubble" id="typeDemo">正在用手机向电脑输入<span class="caret"></span></div>
+          <div class="ctrl-chips">
+            <span>原生 C# ~14.5 FPS</span>
+            <span>旋转 90° 全屏</span>
+            <span>可见鼠标指针</span>
+          </div>
+          <svg class="demo-cursor" viewBox="0 0 24 24" fill="#FFFFFF" stroke="#000000" stroke-width="1.5">
+            <path d="M4 3l16 9-7 1.8L10.5 21 4 3z"/>
+          </svg>
+        </div>
+      </section>
+
+      <!-- Act 5: Handoff & Privacy -->
+      <section class="act" data-start="30" data-end="36" data-name="05 / 接力与隐私">
+        <span class="kicker">04 · 跨屏接力与零云端隐私</span>
+        <h2 class="headline headline-sm">验证码自动弹出，数据绝不离开局域网。</h2>
+        <div class="security-scene">
+          <div class="sec-card">
+            <h4>通知镜像 · 验证码提取</h4>
+            <div class="otp-code">842916</div>
+            <span style="font-size:12px;color:#8E8E98;">点击已自动复制到电脑剪贴板</span>
+          </div>
+          <div class="sec-card">
+            <h4>4 位 PIN 配对保护 · 0 Byte 上传云端</h4>
+            <div class="pin-row"><span>4</span><span>8</span><span>2</span><span>1</span></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Act 6: Closing -->
+      <section class="act" data-start="36" data-end="42" data-name="06 / 立即体验">
+        <img class="logo-mark" src="./icon.svg" alt="MiDrop">
+        <h2 class="headline shimmer-text">让设备之间，再无边界。</h2>
+        <p class="subline">Windows 桌面端 · 小米 / Android APP · 完全免费</p>
+        <div class="cta-row">
+          <a class="btn btn-light" href="./index.html#download">立即前往下载</a>
+          <button type="button" class="btn btn-ghost" id="replayBtn">↻ 重播宣传片</button>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <!-- 播控条 -->
+  <div class="controls" role="region" aria-label="宣传片播放控制">
+    <button type="button" class="ctrl-btn" id="playBtn" aria-label="播放或暂停">❚❚</button>
+    <div class="timeline-wrap">
+      <div class="timeline" id="timeline"><div class="timeline-fill" id="fill"></div></div>
+      <div class="act-labels" id="actLabels">
+        <span data-jump="0">开场</span>
+        <span data-jump="6">互传</span>
+        <span data-jump="14">投屏</span>
+        <span data-jump="22">控屏</span>
+        <span data-jump="30">隐私</span>
+        <span data-jump="36">结尾</span>
+      </div>
+    </div>
+    <span class="time-txt" id="timeTxt">00:00 / 00:42</span>
+    <button type="button" class="ctrl-btn" id="soundBtn" aria-label="开关提示音效" title="提示音效">♪</button>
+    <button type="button" class="ctrl-btn" id="fullBtn" aria-label="全屏播放" title="全屏播放（可用 Win+Alt+R 录制 MP4）">⛶</button>
+  </div>
+
+  <script>
+    (() => {
+      const DURATION = 42;
+      const acts = [...document.querySelectorAll('.act')];
+      const labels = [...document.querySelectorAll('#actLabels span')];
+      const fill = document.getElementById('fill');
+      const timeTxt = document.getElementById('timeTxt');
+      const playBtn = document.getElementById('playBtn');
+      const replayBtn = document.getElementById('replayBtn');
+      const soundBtn = document.getElementById('soundBtn');
+      const fullBtn = document.getElementById('fullBtn');
+      const timeline = document.getElementById('timeline');
+      const stage = document.getElementById('stage');
+      const actPill = document.getElementById('actPill');
+      const bgOrb = document.getElementById('bgOrb');
+      const typeDemo = document.getElementById('typeDemo');
+
+      let playing = true;
+      let elapsed = 0;
+      let lastTs = performance.now();
+      let currentActIdx = -1;
+      let soundOn = false;
+      let audioCtx = null;
+
+      function fmt(s) {
+        const v = Math.max(0, Math.floor(s));
+        return `${String(Math.floor(v / 60)).padStart(2, '0')}:${String(v % 60).padStart(2, '0')}`;
+      }
+
+      function chime(freq = 523.25) {
+        if (!soundOn) return;
+        try {
+          if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+          osc.frequency.exponentialRampToValueAtTime(freq * 1.12, audioCtx.currentTime + 0.16);
+          gain.gain.setValueAtTime(0.0001, audioCtx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.045, audioCtx.currentTime + 0.04);
+          gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + 0.55);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start();
+          osc.stop(audioCtx.currentTime + 0.6);
+        } catch {}
+      }
+
+      const typePhrases = ['正在用手机向电脑输入中文…', '一念即达，多屏无缝！'];
+      function renderTyping(t) {
+        if (t < 22 || t >= 30) return;
+        const local = (t - 22) % 4;
+        const phrase = t - 22 < 4 ? typePhrases[0] : typePhrases[1];
+        const count = Math.min(phrase.length, Math.max(1, Math.floor(local * 5.2)));
+        typeDemo.innerHTML = `${phrase.slice(0, count)}<span class="caret"></span>`;
+      }
+
+      function applyTime(t) {
+        elapsed = Math.max(0, Math.min(DURATION, t));
+        fill.style.width = `${(elapsed / DURATION) * 100}%`;
+        timeTxt.textContent = `${fmt(elapsed)} / ${fmt(DURATION)}`;
+
+        const idx = acts.findIndex((a, i) => {
+          const st = Number(a.dataset.start);
+          const ed = Number(a.dataset.end);
+          return elapsed >= st && (elapsed < ed || i === acts.length - 1);
+        });
+        if (idx !== currentActIdx) {
+          currentActIdx = idx;
+          acts.forEach((a, i) => a.classList.toggle('is-active', i === idx));
+          labels.forEach((l, i) => l.classList.toggle('on', i === idx));
+          actPill.textContent = acts[idx]?.dataset.name || '';
+          const shifts = ['translate(0,0)', 'translate(-12%,6%)', 'translate(12%,-4%)', 'translate(0,-8%)', 'translate(-8%,-6%)', 'translate(0,0)'];
+          bgOrb.style.transform = shifts[idx] || shifts[0];
+          chime([392, 440, 493.88, 523.25, 587.33, 659.25][idx] || 523.25);
+        }
+        renderTyping(elapsed);
+      }
+
+      function tick(now) {
+        const dt = (now - lastTs) / 1000;
+        lastTs = now;
+        if (playing) {
+          if (elapsed + dt >= DURATION) {
+            applyTime(DURATION);
+            playing = false;
+            playBtn.textContent = '▶';
+          } else {
+            applyTime(elapsed + dt);
+          }
+        }
+        requestAnimationFrame(tick);
+      }
+
+      playBtn.addEventListener('click', () => {
+        if (elapsed >= DURATION) applyTime(0);
+        playing = !playing;
+        playBtn.textContent = playing ? '❚❚' : '▶';
+      });
+
+      replayBtn.addEventListener('click', () => {
+        applyTime(0);
+        playing = true;
+        playBtn.textContent = '❚❚';
+      });
+
+      soundBtn.addEventListener('click', () => {
+        soundOn = !soundOn;
+        soundBtn.style.background = soundOn ? 'rgba(16,163,127,0.45)' : 'rgba(255,255,255,0.1)';
+        if (soundOn) chime(523.25);
+      });
+
+      fullBtn.addEventListener('click', () => {
+        if (!document.fullscreenElement) stage.requestFullscreen?.();
+        else document.exitFullscreen?.();
+      });
+
+      timeline.addEventListener('click', (e) => {
+        const rect = timeline.getBoundingClientRect();
+        const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+        applyTime(ratio * DURATION);
+      });
+
+      labels.forEach((l) => {
+        l.style.cursor = 'pointer';
+        l.addEventListener('click', () => {
+          applyTime(Number(l.dataset.jump || 0));
+          playing = true;
+          playBtn.textContent = '❚❚';
+        });
+      });
+
+      window.addEventListener('keydown', (e) => {
+        if (e.code === 'Space') {
+          e.preventDefault();
+          playBtn.click();
+        }
+      });
+
+      // 微粒星光背景
+      const canvas = document.getElementById('particles');
+      const ctx = canvas.getContext('2d');
+      const dots = Array.from({ length: 42 }, () => ({
+        x: Math.random(),
+        y: Math.random(),
+        r: Math.random() * 1.4 + 0.4,
+        v: Math.random() * 0.00018 + 0.00008,
+      }));
+      function resizeCanvas() {
+        canvas.width = stage.clientWidth;
+        canvas.height = stage.clientHeight;
+      }
+      window.addEventListener('resize', resizeCanvas);
+      resizeCanvas();
+      function drawDots() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.fillStyle = 'rgba(255,255,255,0.55)';
+        for (const d of dots) {
+          d.y -= d.v;
+          if (d.y < 0) { d.y = 1; d.x = Math.random(); }
+          ctx.beginPath();
+          ctx.arc(d.x * canvas.width, d.y * canvas.height, d.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        requestAnimationFrame(drawDots);
+      }
+      drawDots();
+
+      applyTime(0);
+      requestAnimationFrame(tick);
+    })();
+  </script>
+</body>
+</html>
