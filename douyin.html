@@ -538,27 +538,44 @@
           statusEl.textContent = '请使用新版 Chrome 或 Edge 打开此页面导出。';
           return;
         }
+        // WebM VP9/VP8 在 Chrome/Edge 下最稳定；H.264 MP4 在部分版本仅声明支持但 stop() 会挂起
         const candidates = [
-          ['video/mp4;codecs=avc1.42E01E', 'mp4'],
-          ['video/mp4', 'mp4'],
           ['video/webm;codecs=vp9', 'webm'],
           ['video/webm;codecs=vp8', 'webm'],
           ['video/webm', 'webm'],
+          ['video/mp4;codecs=avc1.42E01E', 'mp4'],
+          ['video/mp4', 'mp4'],
         ];
-        const [mimeType, ext] = candidates.find(([m]) => MediaRecorder.isTypeSupported(m)) || ['video/webm', 'webm'];
+        const [mimeType, ext] = candidates.find(([m]) => {
+          try { return MediaRecorder.isTypeSupported(m); } catch { return false; }
+        }) || ['video/webm', 'webm'];
 
-        exporting = true;
-        exportBtn.disabled = true;
-        playBtn.disabled = true;
-        replayBtn.disabled = true;
-        statusEl.textContent = '正在导出 1080×1920 视频（约 28 秒，请勿关闭页面）…';
+        let finished = false;
+        let recorder = null;
+        let watch = null;
+        let stopTimer = null;
+        const chunks = [];
 
-        try {
-          const stream = canvas.captureStream(60);
-          const recorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 10_000_000 });
-          const chunks = [];
-          recorder.ondataavailable = (ev) => { if (ev.data && ev.data.size > 0) chunks.push(ev.data); };
-          recorder.onstop = () => {
+        function resetUi(msg) {
+          if (watch) { clearInterval(watch); watch = null; }
+          if (stopTimer) { clearTimeout(stopTimer); stopTimer = null; }
+          exporting = false;
+          exportBtn.disabled = false;
+          playBtn.disabled = false;
+          replayBtn.disabled = false;
+          playing = false;
+          playBtn.textContent = '播放';
+          statusEl.textContent = msg;
+        }
+
+        function saveBlob() {
+          if (finished) return;
+          finished = true;
+          if (!chunks.length) {
+            resetUi('导出失败：未捕获到视频帧，请刷新后重试。');
+            return;
+          }
+          try {
             const blob = new Blob(chunks, { type: mimeType });
             const url = URL.createObjectURL(blob);
             const a = document.createElement('a');
@@ -567,34 +584,66 @@
             document.body.appendChild(a);
             a.click();
             a.remove();
-            setTimeout(() => URL.revokeObjectURL(url), 5000);
+            setTimeout(() => URL.revokeObjectURL(url), 8000);
+            resetUi(`已导出：MiDrop-Douyin-1080x1920.${ext}（${(blob.size / 1024 / 1024).toFixed(1)} MB）`);
+          } catch (e) {
+            resetUi('保存失败：' + (e && e.message ? e.message : '未知错误'));
+          }
+        }
 
-            exporting = false;
-            exportBtn.disabled = false;
-            playBtn.disabled = false;
-            replayBtn.disabled = false;
-            playing = false;
-            playBtn.textContent = '播放';
-            statusEl.textContent = `已导出：MiDrop-Douyin-1080x1920.${ext}（${(blob.size / 1024 / 1024).toFixed(1)} MB）`;
+        exporting = true;
+        exportBtn.disabled = true;
+        playBtn.disabled = true;
+        replayBtn.disabled = true;
+        statusEl.textContent = `准备录制 1080×1920（${ext.toUpperCase()}）…`;
+
+        try {
+          const stream = canvas.captureStream(30);
+          const opts = { videoBitsPerSecond: 6_000_000 };
+          try { if (mimeType) opts.mimeType = mimeType; } catch {}
+          recorder = new MediaRecorder(stream, opts);
+          recorder.ondataavailable = (ev) => {
+            if (ev.data && ev.data.size > 0) chunks.push(ev.data);
+          };
+          recorder.onerror = (ev) => {
+            finished = true;
+            resetUi('录制出错：' + (ev.error?.message || '编码器不可用'));
+          };
+          recorder.onstop = () => {
+            saveBlob();
           };
 
           elapsed = 0;
           playing = true;
+          playBtn.textContent = '暂停';
           lastTs = performance.now();
-          recorder.start(250);
+          render(0);
+          recorder.start(500);
 
-          const watch = setInterval(() => {
+          watch = setInterval(() => {
+            if (finished) { clearInterval(watch); return; }
+            const pct = Math.min(100, Math.round((elapsed / DURATION) * 100));
+            statusEl.textContent = `正在导出 ${pct}% · ${elapsed.toFixed(1)} / ${DURATION.toFixed(1)}s（${ext.toUpperCase()}）`;
             if (elapsed >= DURATION) {
               clearInterval(watch);
-              setTimeout(() => recorder.stop(), 180);
+              watch = null;
+              statusEl.textContent = '正在封装视频文件…';
+              try { if (recorder.state === 'recording') recorder.requestData(); } catch {}
+              setTimeout(() => {
+                try {
+                  if (recorder.state !== 'inactive') recorder.stop();
+                  else saveBlob();
+                } catch {
+                  saveBlob();
+                }
+                stopTimer = setTimeout(() => {
+                  if (!finished) saveBlob();
+                }, 3000);
+              }, 260);
             }
-          }, 120);
+          }, 150);
         } catch (err) {
-          exporting = false;
-          exportBtn.disabled = false;
-          playBtn.disabled = false;
-          replayBtn.disabled = false;
-          statusEl.textContent = '导出失败：请从在线网址打开后重试（本地 file:// 会限制画布导出）。';
+          resetUi('导出失败：请使用在线网址并在新版 Chrome/Edge 中重试。');
         }
       });
 
