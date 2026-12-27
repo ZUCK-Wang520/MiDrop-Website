@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <title>隐私政策 · MiDrop</title>
+  <link rel="icon" type="image/svg+xml" href="/icon.svg">
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #FFFFFF;
+      --surface: #F4F4F4;
+      --text: #0D0D0D;
+      --muted: #6E6E6E;
+      --border: rgba(0, 0, 0, 0.08);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #212121;
+        --surface: #2F2F2F;
+        --text: #ECECEC;
+        --muted: #9B9B9B;
+        --border: rgba(255, 255, 255, 0.1);
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 40px 20px 64px;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", "PingFang SC", "Microsoft YaHei UI", sans-serif;
+      -webkit-font-smoothing: antialiased;
+      line-height: 1.75;
+    }
+    .doc {
+      max-width: 680px;
+      margin: 0 auto;
+    }
+    .back {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 32px;
+      padding: 0 14px;
+      border-radius: 999px;
+      background: var(--surface);
+      color: var(--text);
+      text-decoration: none;
+      font-size: 13px;
+      font-weight: 540;
+      margin-bottom: 28px;
+    }
+    h1 {
+      margin: 0 0 6px;
+      font-size: 28px;
+      font-weight: 700;
+      letter-spacing: -0.025em;
+    }
+    .updated {
+      margin: 0 0 28px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+    h2 {
+      margin: 28px 0 8px;
+      font-size: 16.5px;
+      font-weight: 650;
+    }
+    p, li {
+      font-size: 14.5px;
+      color: var(--muted);
+    }
+    p { margin: 0 0 12px; }
+    ul { margin: 0 0 12px; padding-left: 20px; }
+    li { margin-bottom: 6px; }
+    strong { color: var(--text); font-weight: 600; }
+    a.inline { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
+    .footer {
+      margin-top: 40px;
+      padding-top: 18px;
+      border-top: 1px solid var(--border);
+      font-size: 12.5px;
+      color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+  <main class="doc">
+    <a class="back" href="/">← 返回 MiDrop</a>
+    <h1>隐私政策</h1>
+    <p class="updated">更新日期：2026 年 12 月 27 日 · 适用于 MiDrop 桌面端与 Android 客户端</p>
+
+    <p><strong>MiDrop</strong> 非常重视你的隐私。我们遵循「<strong>零云端收集、纯局域网直连</strong>」原则设计本应用。使用 MiDrop 时，你的所有数据均仅在你本人控制的设备之间直接传输。</p>
+
+    <h2>1. 我们收集的信息</h2>
+    <p><strong>我们不收集、不上传、也不向任何第三方共享你的个人数据。</strong>MiDrop 没有云端服务器、没有账号体系、没有广告与统计埋点。</p>
+
+    <h2>2. 本地处理与存储</h2>
+    <ul>
+      <li><strong>文件与文本</strong>：通过局域网传输的照片、视频、文件、文件夹和文本，仅保存在你电脑本地的接收目录（默认 <code>下载\MiDrop</code>）及本地记录文件中。你可随时点击「删除」或「清空」彻底移除。</li>
+      <li><strong>剪贴板同步</strong>：仅在你主动开启「剪贴板同步」开关后，应用才会在本地读取变化并同步到同一局域网下的配对设备；关闭后立即停止。</li>
+      <li><strong>设备状态信息</strong>：电量、充电状态、Wi-Fi 信号强度及连接延迟（ms）仅用于在你电脑端的 MiDrop 界面中实时展示，不作持久化保存或外发。</li>
+    </ul>
+
+    <h2>3. 权限使用说明（Android 端）</h2>
+    <p>所有敏感权限均遵循「<strong>按需申请、可随时撤销</strong>」原则：</p>
+    <ul>
+      <li><strong>相机权限</strong>：仅在你主动点击「扫码连电脑」时用于本地离线识别二维码，不拍照、不录像、不上传。</li>
+      <li><strong>屏幕录制 / 投屏权限（MediaProjection）</strong>：仅在你点击「开始投屏」并确认系统弹窗后启动，将实时画面通过局域网直接传输至你的电脑；点击「停止投屏」即立即终止。</li>
+      <li><strong>无障碍服务（AccessibilityService）</strong>：仅在你手动开启「MiDrop 远程操控」后，用于执行电脑端发送的点击、滑动与系统导航操作，不读取与操控无关的隐私数据。</li>
+      <li><strong>通知使用权（NotificationListenerService）</strong>：仅在你手动开启「通知镜像」后，用于将消息提醒及验证码转发到你的电脑端，不上传至任何外部网络。</li>
+      <li><strong>网络与 Wi-Fi 权限</strong>：用于在局域网内发现设备、传输文件及建立实时连接。</li>
+    </ul>
+
+    <h2>4. 安全建议</h2>
+    <p>在公共 Wi-Fi（如咖啡厅、酒店、公司网络）环境下使用时，建议在电脑端开启 <strong>4 位 PIN 连接码保护</strong>，且切勿将 MiDrop 服务端口直接暴露至公网。</p>
+
+    <h2>5. 政策更新与联系我们</h2>
+    <p>本政策如随功能迭代调整，将在本页面更新日期。如有任何隐私相关疑问或建议，欢迎通过作者的 GitHub 主页联系：<a class="inline" href="https://github.com/ZUCK-Wang520" target="_blank" rel="noopener noreferrer">https://github.com/ZUCK-Wang520</a>。</p>
+
+    <div class="footer">MiDrop · Designed &amp; Crafted by ZUCK-Wang520</div>
+  </main>
+</body>
+</html>
