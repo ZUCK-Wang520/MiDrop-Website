@@ -100,7 +100,7 @@
 
   ['heroApkBtn', 'dlApkBtn'].forEach((id) => {
     document.getElementById(id)?.addEventListener('click', () => {
-      showToast('正在下载 MiDrop-Xiaomi-Release.apk…');
+      showToast('正在下载 PulseLink-Release.apk (v2.0)…');
     });
   });
 })();
